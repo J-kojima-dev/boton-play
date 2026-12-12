@@ -1,0 +1,74 @@
+name: ytm-rs con Reproducir todo
+on:
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: grapedjuice/ytm-rs
+          ref: 2b5e39f6a6444871b616f8865afb6a1fdcbaf798
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Agregar el boton Reproducir todo
+        shell: bash
+        run: |
+          git apply --ignore-whitespace --recount <<'FIN_DEL_PARCHE'
+          diff --git a/locales/en-US/interface.ftl b/locales/en-US/interface.ftl
+          index c38dee3..97d5d3b 100644
+          --- a/locales/en-US/interface.ftl
+          +++ b/locales/en-US/interface.ftl
+          @@ -3,6 +3,7 @@
+           ui-try-again = Try again
+           ui-new-playlist = New playlist
+           ui-play = Play
+          +ui-play-all = Play all
+           ui-pause = Pause
+           ui-resume = Resume
+           ui-resume-from = Continue from { $title }
+          diff --git a/locales/es-ES/interface.ftl b/locales/es-ES/interface.ftl
+          index afac2dd..c7e1d24 100644
+          --- a/locales/es-ES/interface.ftl
+          +++ b/locales/es-ES/interface.ftl
+          @@ -3,6 +3,7 @@
+           ui-try-again = Reintentar
+           ui-new-playlist = Nueva lista
+           ui-play = Reproducir
+          +ui-play-all = Reproducir todo
+           ui-pause = Pausar
+           ui-previous = Anterior
+           ui-next = Siguiente
+          diff --git a/src/ui/pages.rs b/src/ui/pages.rs
+          index 541181a..295c204 100644
+          --- a/src/ui/pages.rs
+          +++ b/src/ui/pages.rs
+          @@ -259,7 +259,9 @@ fn release_card_row(ui: &mut Ui, id: &str, title: &str, cards: &[Card], acts: &m
+           #[allow(clippy::too_many_arguments)]
+           fn song_grid(ui: &mut Ui, rows_ctx: &Rows, liked: &HashSet<String>, acts: &mut Vec<Action>, id: &str, title: &str, strap: Option<&str>, tracks: &[Track], rows: usize, more: bool, hide: Option<&mut bool>) -> bool {
+               let g = arrive::group(ui, id);
+          -    let (l, r) = arrive::item(ui, g, 0, 10.0, |ui| widgets::shelf_header_menu(ui, title, strap, None, Some(shelf_arrows(ui, id, more)), hide));
+          +    let ((l, r), play) = arrive::item(ui, g, 0, 10.0, |ui| {
+          +        shelf_header_action(ui, title, strap, None, Some(shelf_arrows(ui, id, more)), Some(crate::tr!("ui-play-all")), hide)
+          +    });
+               let nudge = r as i32 - l as i32;
+               // Columns of about 360 that fill the width exactly, as the shelf shows whole ones only.
+               let avail = ui.available_width();
+          @@ -283,6 +285,10 @@ fn song_grid(ui: &mut Ui, rows_ctx: &Rows, liked: &HashSet<String>, acts: &mut V
+                       });
+                   }
+               });
+          +    if play && !tracks.is_empty() {
+          +        // The shelf's songs, in the order shown, as the queue.
+          +        acts.push(Action::Play(tracks.iter().map(|&t| t.clone()).collect(), 0));
+          +    }
+               if let Some(i) = picked {
+                   acts.push(Action::Open(Target::Song(Track::clone(tracks[i]))));
+               }
+          FIN_DEL_PARCHE
+      - name: Compilar
+        run: cargo build --release --locked
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ytm-rs-modificado
+          path: target/release/ytm-rs.exe
+          if-no-files-found: error
